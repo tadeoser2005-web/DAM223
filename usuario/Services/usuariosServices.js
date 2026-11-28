@@ -66,7 +66,6 @@ export const registrarUsuarios = async (usuario) => {
 
 
 //obtener usuarios, obtener todos los usuarios registrados
-
 export const obtenerUsuarios = async () => {
     const usuarios = await obtenerListUsuarios();
     return usuarios;
