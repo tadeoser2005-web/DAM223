@@ -1,13 +1,29 @@
 import React, { useState } from 'react';
-import {View,SafeAreaView,Text,TextInput,Pressable,StyleSheet,} from 'react-native';
-import {useLocalSearchParams} from "expo-router";
+import {View,SafeAreaView,Text,TextInput,Pressable,StyleSheet,Alert} from 'react-native';
+import { registrarUsuario} from "../services/usuariosService";
 
-export default function App() {
+export default function AltaUsuariosScreen() {
 
-  const params = useLocalSearchParams();
 
   const [nombre, setNombre] = useState('');
   const [edad, setEdad] = useState('');
+  const [cargando,setCargando] = useState(false);
+
+  async function handleRegistrarUsuario() {
+    if (cargando) return;
+
+    setCargando(true);
+    try {
+      const id = await registrarUsuario(nombre,edad);
+      Alert.alert('Usuario registrado','El usuario se registro correctamente');
+      setEdad('');
+      setNombre('');
+    } catch (error) {
+      Alert.alert('Error al registrar',error.message || 'Ocurrio unu error');
+    } finally {
+      setCargando(false);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.container}>
@@ -33,7 +49,7 @@ export default function App() {
           onChangeText={setEdad}
         />
 
-        <Pressable style={styles.boton}>
+        <Pressable style={styles.boton} onPress={handleRegistrarUsuario} disabled={cargando}>
           <Text style={styles.textoBoton}>
             Agregar Usuario
           </Text>

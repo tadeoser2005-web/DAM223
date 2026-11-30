@@ -1,296 +1,260 @@
-import React, { useState } from 'react';
-import { SafeAreaView,View,Text,StyleSheet,Pressable,Modal,} from 'react-native';
-import {useLocalSearchParams,router} from "expo-router";
+import React, { useState, useCallback } from 'react';
+import { SafeAreaView,View,Text,StyleSheet,Pressable,Modal,Alert, ActivityIndicator} from 'react-native';
+import {useLocalSearchParams,router, useFocusEffect} from "expo-router";
+import { buscarUsuario, borrarUsuario } from "../services/usuariosService";
 
 export default function DetalleUsuarioScreen() {
 
-const {id,nombre,edad} = useLocalSearchParams();
+const {id} = useLocalSearchParams();
 //vacia todos los parametros en este objeto
 
-    const actualizarUsuario = () => {
-        router.push({pathname:'/actualiza',params:{id:id,nombre:nombre,edad:edad}});
-    } //para la screen de actualiza manda estos parametros
+    //es para asegurarnos de tener el id en string
+    const idUsuario = Array.isArray(id) ? id[0] : id;
+
+     const [usuario,setUsuario] = useState(null);
+    const [cargando,setCargando] = useState(true);
+    const [eliminando,setEliminando] = useState(false);
+    const [error,setError] = useState('');
 
 
-    // Estado para mostrar u ocultar el modal
-    const [modalVisible, setModalVisible] = useState(false);
 
 
-    // Confirmar la eliminación
-    const confirmarEliminacion = () => {
-        console.log('Eliminar usuario:', id);
-        setModalVisible(false);
-    };
 
+    const cargarDetalle = useCallback(async () => {
+        setCargando(true);
+        setError('');
 
+        try {
+            const resultado = await buscarUsuario(idUsuario);
+            if (!resultado) {
+                setUsuario(null);
+                setError('No se encontro al usuario');
+                return;
+            }
+            setUsuario(resultado);
+        } catch (error) {
+            setError(error.message || 'No se puede cargar l usuario')
+        } finally {
+            setCargando(false);
+        }
+    }, [idUsuario]);
+
+    useFocusEffect(
+        useCallback(() => {
+            cargarDetalle();
+        },[cargarDetalle])
+    );
+
+    function irAActualizar() {
+        if (!usuario) return;
+
+        router.push({
+            pathname: '/actualiza',
+            params: {
+                id: String(usuario.id),
+                nombre: usuario.nombre,
+                edad: String(usuario.edad),
+            },
+        });
+    }
+
+    function confirmarEliminacion() {
+        if (!usuario || eliminando) return;
+        Alert.alert(
+            'Eliminar usuario',
+            `Estas seguro de eliminar este usuario?`,
+            [
+                {
+                    text: 'Cancelarr',
+                    style: 'cancel'
+                },
+                {
+                    text: 'Eliminar',
+                    style: 'destructive',
+
+                    onPress: async () => {
+
+                        try {
+                            setEliminando(true);
+                            console.log('Intentando eliminar id')
+
+                            await borrarUsuario(usuario.id);
+                            Alert.alert(
+                                'Usuario eliminado',
+                                'El registro se elimino correctamente'
+                            );
+                            router.back();
+                        } catch (error) {
+                            Alert.alert(
+                                'Error',
+                                error.message || 'No se pudo eliminar al usuario'
+                            );
+                        } finally {
+                            setEliminando(false);
+                        }
+                    },
+                },
+            ]
+        );
+    }
+
+    if (cargando) {
+        return (
+            <SafeAreaView style={styles.container}>
+                <ActivityIndicator size="large" color="#2563EB" />
+                <Text style={styles.mensaje}>
+                    Cargando informacion
+                </Text>
+            </SafeAreaView>
+        );
+    }
+    if (error || !usuario) {
+        return (
+            <SafeAreaView style={styles.container}>
+                <Text style={styles.error}>
+                    {error || 'Usuario no encontrado'}
+                </Text>
+                <Pressable
+                    style={styles.botonSecundario}
+                    onPress={() => router.back()}
+                >
+                    <Text style={styles.textoBoton}>
+                        Regresar
+                    </Text>
+                </Pressable>
+            </SafeAreaView>
+        );
+    }
     return (
         <SafeAreaView style={styles.container}>
-
-            <Text style={styles.titulo}>
-                Detalles del Usuario
-            </Text>
-
-
-            {/* TARJETA */}
             <View style={styles.card}>
-
-                <Text style={styles.label}>
-                    Nombre
+                <Text style={styles.titulo}>
+                    Detalle del Usuario
                 </Text>
 
-                <Text style={styles.valor}>
-                    {nombre}
-                </Text>
-
-
-                <View style={styles.linea} />
-
-
-                <Text style={styles.label}>
-                    Edad
-                </Text>
-
-                <Text style={styles.valor}>
-                    {edad} años
-                </Text>
-
-
-                <View style={styles.linea} />
-
-                {/* BOTONES */}
-                <View style={styles.contenedorBotones}>
-
-                    {/* BOTÓN ACTUALIZAR */}
-                    <Pressable
-                        style={styles.botonActualizar}
-                        onPress={actualizarUsuario}
-                    >
-                        <Text style={styles.textoBotonActualizar}>
-                            Actualizar
-                        </Text>
-                    </Pressable>
-
-
-                    {/* BOTÓN ELIMINAR */}
-                    <Pressable
-                        style={styles.botonEliminar}
-                        onPress={() => setModalVisible(true)}
-                    >
-                        <Text style={styles.textoBotonEliminar}>
-                            Eliminar
-                        </Text>
-                    </Pressable>
-
+                <View style={styles.dato}>
+                    <Text style={styles.etiqueta}>
+                        Nombre
+                    </Text>
+                    <Text style={styles.valor}>
+                        {usuario.nombre}
+                    </Text>
                 </View>
-
+                <View style={styles.dato}>
+                    <Text style={styles.etiqueta}>
+                        Edad
+                    </Text>
+                    <Text style={styles.valor}>
+                        {usuario.edad} años
+                    </Text>
+                </View>
+                {/* BOTÓN PARA ACTUALIZAR */}
+                <Pressable
+                    style={styles.botonActualizar}
+                    onPress={irAActualizar}
+                >
+                    <Text style={styles.textoBoton}>
+                        Actualizar usuario
+                    </Text>
+                </Pressable>
+                {/* BOTÓN PARA ELIMINAR */}
+                <Pressable
+                    style={[
+                        styles.botonEliminar,
+                        eliminando && styles.botonDesactivado,
+                    ]}
+                    onPress={confirmarEliminacion}
+                    disabled={eliminando}
+                >
+                    <Text style={styles.textoBoton}>
+                        {eliminando ? 'Eliminando' : 'Eliminar usuario'}
+                    </Text>
+                </Pressable>
             </View>
-
-
-            {/* MODAL DE CONFIRMACIÓN */}
-            <Modal
-                visible={modalVisible}
-                transparent={true}
-                animationType="fade"
-                onRequestClose={() => setModalVisible(false)}
-            >
-
-                {/* FONDO OSCURO */}
-                <View style={styles.modalFondo}>
-
-                    {/* CONTENIDO DEL MODAL */}
-                    <View style={styles.modalContenido}>
-
-                        <Text style={styles.modalTitulo}>
-                            Confirmar eliminación
-                        </Text>
-
-                        <Text style={styles.modalTexto}>
-                            ¿Estás seguro de que deseas eliminar al usuario {nombre}?
-                        </Text>
-
-
-                        {/* BOTONES DEL MODAL */}
-                        <View style={styles.modalBotones}>
-
-                            {/* CANCELAR */}
-                            <Pressable
-                                style={styles.botonCancelar}
-                                onPress={() => setModalVisible(false)}
-                            >
-                                <Text style={styles.textoCancelar}>
-                                    Cancelar
-                                </Text>
-                            </Pressable>
-
-
-                            {/* CONFIRMAR ELIMINACIÓN */}
-                            <Pressable
-                                style={styles.botonConfirmar}
-                                onPress={confirmarEliminacion}
-                            >
-                                <Text style={styles.textoConfirmar}>
-                                    Sí, eliminar
-                                </Text>
-                            </Pressable>
-
-                        </View>
-
-                    </View>
-
-                </View>
-
-            </Modal>
-
         </SafeAreaView>
     );
 }
 
-
 const styles = StyleSheet.create({
-
     container: {
         flex: 1,
         backgroundColor: '#F5F7FA',
+        justifyContent: 'center',
         padding: 20,
     },
-
-    titulo: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        textAlign: 'center',
-        color: '#1F2937',
-        marginBottom: 25,
-    },
-
     card: {
         backgroundColor: '#FFFFFF',
         borderRadius: 15,
         padding: 25,
         elevation: 5,
-
         shadowColor: '#000',
         shadowOpacity: 0.15,
-        shadowRadius: 5,
+        shadowRadius: 8,
         shadowOffset: {
             width: 0,
             height: 3,
         },
     },
-
-    label: {
+    titulo: {
+        fontSize: 25,
+        fontWeight: 'bold',
+        color: '#1F2937',
+        textAlign: 'center',
+        marginBottom: 25,
+    },
+    dato: {
+        marginBottom: 20,
+    },
+    etiqueta: {
         fontSize: 14,
         color: '#6B7280',
         marginBottom: 5,
     },
 
     valor: {
-        fontSize: 20,
-        fontWeight: 'bold',
+        fontSize: 19,
+        fontWeight: '600',
         color: '#1F2937',
     },
-
-    linea: {
-        height: 1,
-        backgroundColor: '#E5E7EB',
-        marginVertical: 18,
-    },
-
-
-    // BOTONES DE LA TARJETA
-
-    contenedorBotones: {
-        marginTop: 25,
-        alignItems: 'center',
-        gap: 10,
-    },
-
     botonActualizar: {
-        backgroundColor: '#FACC15',
-        paddingVertical: 10,
-        borderRadius: 8,
+        backgroundColor: '#ebcd25',
+        padding: 15,
+        borderRadius: 10,
         alignItems: 'center',
-        width: 140,
+        marginTop: 10,
     },
-
-    textoBotonActualizar: {
-        color: '#1F2937',
-        fontSize: 14,
-        fontWeight: 'bold',
-    },
-
     botonEliminar: {
         backgroundColor: '#DC2626',
-        paddingVertical: 10,
-        borderRadius: 8,
+        padding: 15,
+        borderRadius: 10,
         alignItems: 'center',
-        width: 140,
+        marginTop: 12,
     },
 
-    textoBotonEliminar: {
+    botonSecundario: {
+        backgroundColor: '#2563EB',
+        padding: 14,
+        borderRadius: 10,
+        alignItems: 'center',
+        marginTop: 15,
+    },
+
+    textoBoton: {
         color: '#FFFFFF',
-        fontSize: 14,
-        fontWeight: 'bold',
-    },
-
-
-    // ESTILOS DEL MODAL
-
-    modalFondo: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-
-    modalContenido: {
-        width: '85%',
-        backgroundColor: '#FFFFFF',
-        borderRadius: 15,
-        padding: 25,
-        alignItems: 'center',
-    },
-
-    modalTitulo: {
-        fontSize: 22,
-        fontWeight: 'bold',
-        color: '#DC2626',
-        marginBottom: 15,
-    },
-
-    modalTexto: {
         fontSize: 16,
-        color: '#4B5563',
+        fontWeight: 'bold',
+    },
+    botonDesactivado: {
+        opacity: 0.6,
+    },
+    mensaje: {
         textAlign: 'center',
-        marginBottom: 25,
+        color: '#6B7280',
+        marginTop: 12,
     },
-
-    modalBotones: {
-        flexDirection: 'row',
-        gap: 15,
+    error: {
+        textAlign: 'center',
+        color: '#DC2626',
+        fontSize: 16,
     },
-
-    botonCancelar: {
-        backgroundColor: '#E5E7EB',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderRadius: 8,
-    },
-
-    textoCancelar: {
-        color: '#1F2937',
-        fontWeight: 'bold',
-    },
-
-    botonConfirmar: {
-        backgroundColor: '#DC2626',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderRadius: 8,
-    },
-
-    textoConfirmar: {
-        color: '#FFFFFF',
-        fontWeight: 'bold',
-    },
-
 });

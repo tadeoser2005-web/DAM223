@@ -1,22 +1,39 @@
 import React, { useState } from 'react';
-import { SafeAreaView,View,Text, TextInput, Pressable, StyleSheet,} from 'react-native';
-import {useLocalSearchParams} from "expo-router";
-
+import { SafeAreaView,View,Text, TextInput, Pressable, StyleSheet,Alert} from 'react-native';
+import {useLocalSearchParams, router} from "expo-router";
+import { modificarUsuario } from "../services/usuariosService";
 
 export default function ActualizarUsuarioScreen() {
 
-    const params = useLocalSearchParams(); //se viene desde detalle
+    const {id,nombre:nombreInicial,edad:edadInicial} = useLocalSearchParams();
 
-    const [nombre,setNombre] = useState(params.nombre);
-    const [edad,setEdad] = useState(params.edad);
+    const [nombre,setNombre] = useState(nombreInicial || '');
+    const [edad,setEdad] = useState(String(edadInicial || ''));
+    const [cargando,setCargando] = useState(false);
 
-    const actualizarUsuario = () => {}
-
-
-
-
-
-
+async function handleActualizarUsuario() {
+    try {
+        setCargando(true);
+        await modificarUsuario(id,nombre,edad);
+        Alert.alert(
+            'Actualizacion exitosa',
+            'Los datos se han actualizado',
+            [
+                {
+                    text: 'Aceptar',
+                    onPress: () => router.back()
+                }
+            ]
+        );
+    } catch (error) {
+        Alert.alert(
+            'Error',
+            error.message || 'No se pudo actualizar'
+        )
+    } finally {
+        setCargando(false);
+    }
+}
 
     return (
         <SafeAreaView style={styles.container}>
@@ -52,7 +69,7 @@ export default function ActualizarUsuarioScreen() {
 
                 <Pressable
                     style={styles.boton}
-                    onPress={actualizarUsuario}
+                    onPress={handleActualizarUsuario}
                 >
                     <Text style={styles.textoBoton}>
                         Guardar cambios
